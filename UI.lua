@@ -1384,6 +1384,7 @@ local function UpdateFooter()
   if (info.live or 0) > 0 then parts[#parts + 1] = Col("live", info.live .. " live") end
   if hot > 0 then parts[#parts + 1] = Col("clay", hot .. " hot") end
   if info.hidden > 0 then parts[#parts + 1] = Col("bronze", info.hidden .. " hidden by filters") end
+  if (info.beyondTop or 0) > 0 then parts[#parts + 1] = Col("bronze", info.beyondTop .. " more below the top " .. ns.TOP_FARMS) end
   frame.footLeft:SetText(table.concat(parts, Col("bronze", "  " .. DOT .. "  ")))
 
   local hasAH = ns.HasAuctionator()
@@ -1972,7 +1973,7 @@ local function BuildFooter()
 
   frame.footScan = ClayButton(foot, "Scan this bracket", 11, nil, 18)
   frame.footScan:SetPoint("RIGHT", 0, -1)
-  frame.footScan:SetScript("OnClick", function() ns.ScanItems(ns.FarmItemIDs(state.list)) end)
+  frame.footScan:SetScript("OnClick", function() ns.ScanItems(ns.FarmItemIDs(state.info and state.info.all or state.list)) end)
   frame.footScan:Hide()
 
   frame.ahText = FS(foot, NARROW, 12, C.bronze)

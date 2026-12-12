@@ -4,13 +4,17 @@ Sources (all under Interface/AddOns):
   ForeverPath/Data/ItemIndex.lua           items from the WoW Forever client: name, quality, bind, class
   ForeverPath/Data/RecipeCatalogue.lua     crafting reagents from the same client extract (cloth, leather, meat...)
   ForeverPath_ClassicDB/Npcs.lua           NPC names, levels, elite rank (CMaNGOS classic-db)
+  ForeverPath_ClassicDB/Vendors.lua        items vendors sell (not worth listing as loot)
   ForeverPath_ClassicDB/Loot.lua           drops[item] = top-5 sources with chances (CMaNGOS classic-db)
+  tools/.cmangos/loot.json                every mob's full loot from the CMaNGOS classic-db dump (tools/cmangos.py)
   QuestieDB/support/Forever/DropTables/classicItemDrops.lua
                                            Wowhead drop percentages per NPC for ~2000 items
 """
 import os
 import re
 from collections import defaultdict
+
+import cmangos
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ADDONS = os.path.dirname(os.path.dirname(HERE))
@@ -20,6 +24,7 @@ RECIPE_FILE = os.path.join(ADDONS, "ForeverPath", "Data", "RecipeCatalogue.lua")
 NPC_FILE = os.path.join(ADDONS, "ForeverPath_ClassicDB", "Npcs.lua")
 LOOT_FILE = os.path.join(ADDONS, "ForeverPath_ClassicDB", "Loot.lua")
 MAPS_FILE = os.path.join(ADDONS, "ForeverPath_ClassicDB", "Maps.lua")
+VENDOR_FILE = os.path.join(ADDONS, "ForeverPath_ClassicDB", "Vendors.lua")
 WOWHEAD_FILE = os.path.join(ADDONS, "QuestieDB", "support", "Forever", "DropTables", "classicItemDrops.lua")
 
 
@@ -43,6 +48,7 @@ class ClassicDB:
         self._load_items()
         self._load_npcs()
         self._load_drops()
+        self._load_vendors()
         self._load_maps()
 
     def _load_maps(self):
@@ -122,7 +128,11 @@ class ClassicDB:
             self.npcs_by_name[n["name"].lower()].append(nid)
 
     def _load_drops(self):
-        # CMaNGOS: chances in 1/100 of a percent; negative = quest-only
+        # full CMaNGOS loot tables (tools/cmangos.py) first: every mob that drops each item
+        for npc, loot in cmangos.load().items():
+            for item, pct in loot.items():
+                self.drops[item][npc] = pct
+        # ForeverPath's CMaNGOS extract (top 5 sources per item): chances in 1/100 of a percent; negative = quest-only
         for m in re.finditer(r"^\[(\d+)\]=\{([-\d,]+)\},?\s*$", _read(LOOT_FILE), re.M):
             item = int(m.group(1))
             nums = [int(x) for x in m.group(2).split(",") if x]
@@ -139,6 +149,14 @@ class ClassicDB:
         for item, srcs in self.drops.items():
             for npc, pct in srcs.items():
                 self.npc_loot[npc][item] = pct
+
+    def _load_vendors(self):
+        # vendors[item] = { price, stack, npc, limited, npc, limited, ... }: items some vendor always stocks
+        self.vendor_items = set()
+        for m in re.finditer(r"^\[(\d+)\]=\{([-\d,]+)\}", _read(VENDOR_FILE), re.M):
+            nums = [int(x) for x in m.group(2).split(",") if x]
+            if any(nums[i] == 0 for i in range(3, len(nums), 2)):
+                self.vendor_items.add(int(m.group(1)))
 
     # ------------------------------------------------------------ queries
     def item(self, name):

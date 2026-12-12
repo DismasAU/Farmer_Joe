@@ -7,7 +7,8 @@ input_dir defaults to the addon folder. It looks for:
     farms.json  (or farms.csv)          -- required for full data
     containers.json (or containers.csv) -- optional, fished container loot tables
     pools.csv                           -- optional, fishing pool values
-If no farms file is found it falls back to tools/farms_seed.json (names/ranks only).
+Farms in tools/farms_seed.json that the farms file doesn't have are added (names, zones, ranks only;
+their loot comes from tools/farm_specs.py). With no farms file the seed alone is used.
 
 Run this after build.py -> update.py -> fish.py have refreshed the source files.
 """
@@ -107,8 +108,9 @@ def parse_classes(v):
     if v is None:
         return []
     s = " ".join(v) if isinstance(v, list) else str(v)
-    s = s.lower()
-    if s.strip() in ("", "any", "all", "none", "-"):
+    # notes in brackets name classes as examples ("Any (shown on a Protection Paladin)"), not requirements
+    s = re.sub(r"\(.*?\)", "", s).lower().strip()
+    if s in ("", "all", "none", "-") or s.startswith("any"):
         return []
     return [tok for name, tok in CLASSES.items() if re.search(r"\b" + name + r"\b", s)]
 
@@ -338,7 +340,14 @@ def main():
         seed = True
         print("farms.json/csv not found in", input_dir, "- using seed data (names and ranks only)")
 
-    farms = rank_farms([build_farm(r) for r in load_rows(farms_path)])
+    rows = load_rows(farms_path)
+    if not seed:
+        # farms only in the seed (dungeon runs and farms added from the drop data) are kept as well
+        have = {(r.get("bracket"), r.get("name")) for r in rows}
+        extra = [r for r in load_rows(os.path.join(HERE, "farms_seed.json")) if (r["bracket"], r["name"]) not in have]
+        rows = rows + extra
+        print(f"{len(rows) - len(extra)} farms from {os.path.basename(farms_path)}, {len(extra)} more from farms_seed.json")
+    farms = rank_farms([build_farm(r) for r in rows])
     snapshot = next((f["priceTime"] for f in farms if f.get("priceTime")), None)
 
     containers = {}

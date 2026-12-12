@@ -10,6 +10,8 @@ Per farm:
   items  (item name, fallback %, qty per drop[, opts]). The drop % comes from CMaNGOS/Wowhead
          data for the listed mobs when it exists; the fallback % is only used when it doesn't,
          and is marked as an estimate in game. opts: prof="Skinning" (only counts if you have it).
+         build_loot.py also adds everything else the mobs drop that's worth posting (see loot_extras);
+         set no_extras=True on a farm to list only these.
   how / notes  shown in the detail panel.
 Fishing farms use `fishing` instead of mobs/items: pool tier from pools.csv and pools per hour.
 """
@@ -29,8 +31,14 @@ def skin(tier, rate=1.0):
     return [dict(name=n, est=p, qty=q, prof=pr, skin=True) for n, p, q, pr in t[tier]]
 
 
-def I(name, est, qty=1.0):
-    return dict(name=name, est=est, qty=qty)
+def I(name, est, qty=1.0, ah=False):
+    """ah=True lets a quest turn-in that only the Wowhead table names (Basilisk Brain) count as AH loot."""
+    return dict(name=name, est=est, qty=qty, ah=ah)
+
+
+def SK(name, est):
+    """A skinning-only item such as Green Dragonscale (needs Skinning, rate is an estimate)."""
+    return dict(name=name, est=est, qty=1, prof="Skinning", skin=True)
 
 
 SPIDER = [I("Gooey Spider Leg", 30), I("Crisp Spider Meat", 35), I("Spider Ichor", 40), I("Spider's Silk", 10)]
@@ -198,6 +206,11 @@ FARMS = [
     dict(bracket="41-45", name="Wastewander Assassins", mobs=["Wastewander Assassin"], kph=75, diff=3,
          items=[I("Mageweave Cloth", 30, 1.3), I("Pattern: Tough Scorpid Shoulders", 6), I("Pattern: Tough Scorpid Helm", 6)],
          how=["Assassins camp around the Tanaris Noonshade Ruins and Waterspring Field."]),
+    dict(bracket="41-45", name="Gusting Vortexes", mobs=["Gusting Vortex"], kph=25, diff=2,
+         items=[I("Breath of Wind", 34), I("Elemental Air", 7)],
+         how=["The vortexes spin over the Tanaris dunes east of the Thistleshrub Valley.",
+              "There are only a handful, so kill each as it respawns and work them in with other Tanaris farming."],
+         notes="Small camp: the drop rate is high, the kill rate is low."),
     # ------------------------------------------------------------ 46-50
     dict(bracket="46-50", name="Tanaris Surf Gliders (south shore)", mobs=["Surf Glider"], kph=80, diff=2, opt=["Skinning"],
          items=[I("Turtle Scale", 50), I("Turtle Meat", 41)] + skin("thick"),
@@ -217,6 +230,10 @@ FARMS = [
          items=[I("Mageweave Cloth", 30, 1.3)],
          how=["Pull the graveyard zombies in large packs (AoE classes).", "Reset and repeat."],
          notes="Dungeon mobs aren't in the Classic database, so drop rates are estimates."),
+    dict(bracket="46-50", name="Sea Elementals / Sea Sprays", mobs=["Sea Elemental", "Sea Spray"], kph=80, diff=2,
+         items=[I("Globe of Water", 6), I("Elemental Water", 7)],
+         how=["The water elementals wander the Forgotten Coast north and south of Feathermoon's shore.",
+              "Pull them along the beach; they come in pairs."]),
     # ------------------------------------------------------------ 51-55
     dict(bracket="51-55", name="Diseased Black Bears", mobs=["Diseased Black Bear"], kph=80, diff=2, opt=["Skinning"],
          items=skin("rugged"),
@@ -239,6 +256,12 @@ FARMS = [
     dict(bracket="51-55", name="War Reavers", mobs=["War Reaver"], kph=75, diff=2,
          items=[I("Deeprock Salt", 25), I("Dense Stone", 20)],
          how=["Reavers patrol the Burning Steppes around Blackrock Mountain."]),
+    dict(bracket="51-55", name="Entropic Elementals (Shatter Scar Vale)", mobs=["Entropic Horror", "Entropic Beast"], kph=80, diff=2,
+         items=[I("Heart of Fire", 6.5), I("Elemental Fire", 6), I("Essence of Fire", 2.6)],
+         how=["The fel oozes fill Shatter Scar Vale in Felwood.", "Loop the vale; both kinds drop the same fire mats."]),
+    dict(bracket="51-55", name="Living Blazes", mobs=["Living Blaze"], kph=80, diff=2,
+         items=[I("Heart of Fire", 5.7), I("Elemental Fire", 5.7), I("Essence of Fire", 2.3)],
+         how=["The blazes burn around Fire Plume Ridge in Un'Goro Crater.", "Combine them with the Scorching Elementals on the same ridge."]),
     # ------------------------------------------------------------ 56-60
     dict(bracket="56-60", name="Firetail Scorpids", mobs=["Firetail Scorpid"], kph=85, diff=2, opt=["Skinning"],
          items=[dict(name="Scorpid Scale", est=40, qty=1, prof="Skinning", skin=True)] + skin("rugged"),
@@ -259,4 +282,98 @@ FARMS = [
     dict(bracket="56-60", name="Devilsaurs", mobs=["Devilsaur", "Ironhide Devilsaur", "Tyrant Devilsaur"], fixed=True, kph=12, diff=4, prof=["Skinning"],
          items=[dict(name="Devilsaur Leather", est=150, qty=1, prof="Skinning", skin=True), dict(name="Rugged Leather", est=60, qty=1, prof="Skinning", skin=True)],
          how=["Hunt the Devilsaurs that patrol Un'Goro Crater.", "Kite or trap them; they are elite.", "Skin every kill for Devilsaur Leather."]),
+    dict(bracket="56-60", name="Dust Stormers", mobs=["Dust Stormer"], kph=80, diff=2,
+         items=[I("Essence of Air", 7), I("Breath of Wind", 6), I("Elemental Air", 6)],
+         how=["Dust Stormers drift all over Silithus; the western half has the most.",
+              "With so many spawns you can kill nonstop without waiting on respawns."],
+         notes="The best open-world source of Essence of Air."),
+    dict(bracket="56-60", name="Desert Rumblers", mobs=["Desert Rumbler"], kph=80, diff=2,
+         items=[I("Essence of Earth", 2.5), I("Core of Earth", 5), I("Elemental Earth", 5), I("Solid Stone", 31), I("Deeprock Salt", 20)],
+         how=["Rumblers roam northern and western Silithus.", "Pair them with the Dust Stormers in the same area."],
+         notes="The only open-world earth elementals that drop Essence of Earth."),
+
+    # ============================================================ added from farms.json (12 Dec research)
+    # Farms with mobs=[] are on WoW: Forever mobs that aren't in the Classic database (Mount Hyjal,
+    # Riverglades and a few re-added Classic-zone farms): their rates are the research file's figures
+    # and kills/hour is set by hand. how-to, notes and difficulty for these come from farms.json.
+    dict(bracket="6-10", name="Gray Forest Wolves", mobs=[], fixed=True, kph=80, opt=["Skinning"],
+         items=[I("Stringy Wolf Meat", 61)] + skin("light")),
+    dict(bracket="26-30", name="Young Stranglethorn Tigers (north STV)", mobs=["Young Stranglethorn Tiger"], opt=["Skinning"],
+         items=[I("Tiger Meat", 30)] + skin("medium")),
+    dict(bracket="26-30", name="Highland Spiders", mobs=[], fixed=True, kph=80,
+         items=[I("Spider's Silk", 10), I("Gooey Spider Leg", 30)]),
+    dict(bracket="26-30", name="Grimtotem Reavers", mobs=[], fixed=True, kph=70,
+         items=[I("Silk Cloth", 30, 1.3)]),
+    dict(bracket="31-35", name="Sparkleshell Snappers and Swirling Vortexes (Shimmering Flats)",
+         mobs=["Sparkleshell Snapper", "Swirling Vortex"], opt=["Skinning"],
+         items=[I("Elemental Air", 12), I("Turtle Meat", 20)] + skin("medium")),
+    dict(bracket="31-35", name="Tigers and Panthers south of Grom'gol",
+         mobs=["Stranglethorn Tiger", "Panther", "Shadowmaw Panther"], opt=["Skinning"],
+         items=[I("Tiger Meat", 30)] + skin("medium")),
+    dict(bracket="31-35", name="Marsh Owls", mobs=[], fixed=True, kph=80,
+         items=[I("Giant Egg", 29)]),
+    dict(bracket="36-40", name="Plains Coyotes below Wheeler's Grange", mobs=[], fixed=True, kph=80, opt=["Skinning"],
+         items=skin("heavy")),
+    dict(bracket="36-40", name="Swamp Jaguars (west Swamp of Sorrows)", mobs=["Swamp Jaguar"], opt=["Skinning"],
+         items=skin("heavy")),
+    dict(bracket="36-40", name="Green Wyrmkin and Wyrmkin Dreamwalkers (dragonkin skinning)",
+         mobs=["Green Wyrmkin", "Wyrmkin Dreamwalker"], prof=["Skinning"],
+         items=[SK("Green Dragonscale", 15)] + skin("thick")),
+    dict(bracket="36-40", name="Arathi exile circles (Thundering / Cresting / Rumbling Exiles)",
+         mobs=["Thundering Exile", "Cresting Exile", "Rumbling Exile"],
+         items=[I("Elemental Air", 4), I("Elemental Water", 6), I("Elemental Earth", 3)]),
+    dict(bracket="41-45", name="Scalding Whelps (Lethlor Ravine)", mobs=["Scalding Whelp"], opt=["Skinning"],
+         items=[I("Small Flame Sac", 20)] + skin("thick")),
+    dict(bracket="41-45", name="Southsea Pirates (Lost Rigger Cove)",
+         mobs=["Southsea Pirate", "Southsea Freebooter", "Southsea Dock Worker", "Southsea Swashbuckler"],
+         items=[I("Mageweave Cloth", 30, 1.3)]),
+    dict(bracket="41-45", name="Sunnyglade Twilight camp", mobs=[], fixed=True, kph=75,
+         items=[I("Silk Cloth", 30, 1.3), I("Mageweave Cloth", 15, 1.3)]),
+    dict(bracket="46-50", name="Vultures, Basilisks and Boars near Dreadmaul Post",
+         mobs=["Redstone Basilisk", "Ashmane Boar", "Black Slayer"], opt=["Skinning"],
+         items=[I("Basilisk Brain", 40, ah=True), I("Vulture Gizzard", 40, ah=True)] + skin("thick")),
+    dict(bracket="46-50", name="Scorpok Stingers (Blasted Lands)", mobs=["Scorpok Stinger"], opt=["Skinning"],
+         items=[I("Scorpok Pincer", 50, ah=True), SK("Scorpid Scale", 40)] + skin("thick")),
+    dict(bracket="46-50", name="Venom Mist Lurkers (spider caves)", mobs=["Venom Mist Lurker"],
+         items=[I("Ironweb Spider Silk", 48), I("Thick Spider's Silk", 20)]),
+    dict(bracket="51-55", name="Water Elementals (southern EP lakes)", mobs=[], fixed=True, kph=100,
+         items=[I("Essence of Water", 5), I("Elemental Water", 10), I("Enchanted Water", 15)]),
+    dict(bracket="51-55", name="Redstone Crystalhides (north Blasted Lands)", mobs=["Redstone Crystalhide"], opt=["Skinning"],
+         items=[I("Basilisk Brain", 63, ah=True)] + skin("rugged")),
+    dict(bracket="51-55", name="Legashi Satyr camps", mobs=["Legashi Satyr", "Legashi Rogue", "Legashi Hellcaller"],
+         items=[I("Felcloth", 14), I("Runecloth", 30, 1.5)]),
+    dict(bracket="51-55", name="Ravasaurs (south-east Un'Goro)",
+         mobs=["Ravasaur", "Ravasaur Runner", "Ravasaur Hunter", "Venomhide Ravasaur"], prof=["Skinning"],
+         items=[I("Raptor Flesh", 30), SK("Thick Leather", 77), SK("Rugged Leather", 20), SK("Thick Hide", 3)]),
+    dict(bracket="51-55", name="Elite Black Dragonkin (Morgan's Vigil)",
+         mobs=["Black Dragonspawn", "Black Wyrmkin", "Black Broodling"], prof=["Skinning"],
+         items=[SK("Black Dragonscale", 20)] + skin("rugged")),
+    dict(bracket="51-55", name="Undead at Dalson's Tears and Sorrow Hill",
+         mobs=["Skeletal Flayer", "Slavering Ghoul", "Skeletal Sorcerer", "Skeletal Acolyte", "Rotting Ghoul", "Freezing Ghoul"],
+         items=[I("Runecloth", 14, 1.4)]),
+    dict(bracket="51-55", name="Toxic Horrors (Irontree Woods)", mobs=["Toxic Horror"],
+         items=[I("Essence of Water", 5), I("Living Essence", 2)]),
+    dict(bracket="56-60", name="Stags and Turtles (Cradle of Tranquility, Mount Hyjal)", mobs=[], fixed=True, kph=100,
+         prof=["Skinning"],
+         items=[SK("Fel Leather", 80), SK("Fel Hide", 20), I("Turtle Meat", 30)]),
+    dict(bracket="56-60", name="Frostsabers (Frostsaber Rock)",
+         mobs=["Frostsaber", "Frostsaber Huntress", "Frostsaber Stalker", "Frostsaber Cub"], prof=["Skinning"],
+         items=[SK("Frostsaber Leather", 15)] + skin("rugged")),
+    dict(bracket="56-60", name="Spiders and Scorpids (south Silithus)",
+         mobs=["Rock Stalker", "Stonelash Flayer", "Stonelash Pincer", "Dredge Crusher"], opt=["Skinning"],
+         items=[I("Ironweb Spider Silk", 20), I("Sandworm Meat", 10), SK("Heavy Scorpid Scale", 15)] + skin("rugged", 0.75)),
+    dict(bracket="56-60", name="Ice Thistle Yetis (cave east of Everlook)",
+         mobs=["Ice Thistle Yeti", "Ice Thistle Matriarch", "Ice Thistle Patriarch"], opt=["Skinning", "Mining"],
+         items=[I("Runecloth", 20, 1.3)] + skin("rugged")),
+    dict(bracket="56-60", name="Mossflayer Trolls (Zul'Mashar)", mobs=["Mossflayer Shadowhunter"],
+         items=[I("Runecloth", 18, 1.5), I("Major Mana Potion", 15), I("Powerful Mojo", 10)]),
+    dict(bracket="56-60", name="Winterfall Furbolgs (Winterfall Village)",
+         mobs=["Winterfall Ursa", "Winterfall Shaman", "Winterfall Den Watcher"],
+         items=[I("Winterfall E'ko", 44, ah=True), I("Runecloth", 20, 1.3)]),
+    dict(bracket="56-60", name="Scourge camps (Fungal Vale / Noxious Glade)", mobs=["Crypt Slayer", "Dark Adept", "Shadowmage"],
+         items=[I("Runecloth", 25, 1.5), I("Major Mana Potion", 3)]),
+    dict(bracket="56-60", name="Undead at Mourning's Rest (Mount Hyjal)", mobs=[], fixed=True, kph=80,
+         items=[I("Runecloth", 25, 1.5), I("Essence of Undeath", 2)]),
+    dict(bracket="56-60", name="Felguard Sentinels (Felblood Scar, Mount Hyjal)", mobs=[], fixed=True, kph=70,
+         items=[I("Felcloth", 8), I("Runecloth", 25, 1.5), I("Recipe: Transmute Legionite", 1)]),
 ]

@@ -58,20 +58,62 @@ def lua(v, ind=0):
     raise TypeError(type(v))
 
 
+def farm_list():
+    """Every farm the addon lists: farms.json (the research file) plus farms_seed.json entries it lacks."""
+    farms = []
+    path = os.path.join(ADDON, "farms.json")
+    if os.path.exists(path):
+        farms = json.load(open(path, encoding="utf-8"))["farms"]
+    have = {(f["bracket"], f["name"]) for f in farms}
+    seed = json.load(open(os.path.join(HERE, "farms_seed.json"), encoding="utf-8"))
+    return farms + [f for f in seed if (f["bracket"], f["name"]) not in have]
+
+
+EXTRA_MIN_PCT = 1.0      # a drop has to come up at least this often to be listed automatically ...
+EXTRA_MIN_PCT_RECIPE = 0.5   # ... recipes, which sell for much more, a little less often
+
+
+def loot_extras(db, mobs, listed):
+    """Tradeable drops of the named mobs not already listed: consumables, trade goods (cloth, elemental
+    mats, essences, meat, hides...) and recipes from the client item tables, not sold by vendors and not
+    gear (random gear is the shared green roll). Chance is averaged over the mob names like drop_pct."""
+    seen = {}
+    for m in mobs:
+        best = {}
+        for nid in db.npc_ids(m):
+            for iid, p in db.npc_loot.get(nid, {}).items():
+                best[iid] = max(best.get(iid, 0), p)
+        for iid, p in best.items():
+            seen[iid] = seen.get(iid, 0) + p
+    out = []
+    for iid, total in seen.items():
+        it = db.items.get(iid)
+        if (not it or iid in listed or it.get("src") != "client" or it["bind"] not in (0, 2)
+                or it.get("cls") not in (0, 7, 9) or iid in db.vendor_items):
+            continue
+        pct = total / len(mobs)
+        if pct >= (EXTRA_MIN_PCT_RECIPE if it["cls"] == 9 else EXTRA_MIN_PCT):
+            out.append((it, pct))
+    return sorted(out, key=lambda x: -x[1])
+
+
 def main():
     db = ClassicDB()
+    n_extra = [0]
     spawns = load_spawns()
-    seed = {(f["bracket"], f["name"]): f for f in json.load(open(os.path.join(HERE, "farms_seed.json"), encoding="utf-8"))}
+    seed = {(f["bracket"], f["name"]): f for f in farm_list()}
     pools = list(csv.DictReader(open(os.path.join(ADDON, "pools.csv"), encoding="utf-8-sig")))
 
     errors, out, report = [], {}, []
 
-    def resolve(name, farm):
+    def resolve(name, farm, ah=False):
         it = db.item(name)
         if not it:
             errors.append(f"{farm}: item not found: {name}")
             return None
-        if it.get("src") != "client" or it["bind"] not in (0, 2):
+        # ah=True: a quest turn-in the client tables don't list (only the Wowhead drop table names it)
+        # but that players do trade, e.g. Basilisk Brain
+        if (it.get("src") != "client" and not (ah and it.get("src") == "wowhead")) or it["bind"] not in (0, 2):
             errors.append(f"{farm}: not tradeable on the AH: {name} ({it['id']}, bind {it['bind']}, {it.get('src')})")
             return None
         return it
@@ -80,7 +122,7 @@ def main():
         key = (spec["bracket"], spec["name"])
         label = f"{spec['bracket']} {spec['name']}"
         if key not in seed:
-            errors.append(f"{label}: no farm with this bracket/name in farms_seed.json")
+            errors.append(f"{label}: no farm with this bracket/name in farms.json or farms_seed.json")
             continue
         rec = {"difficulty": spec.get("diff") or (1 if spec.get("fishing") else None), "kph": spec.get("kph"),
                "profReq": [p.lower() for p in spec.get("prof", [])],
@@ -113,7 +155,7 @@ def main():
                 rec["elite"] = True
 
         for spec_item in spec.get("items", []):
-            it = resolve(spec_item["name"], label)
+            it = resolve(spec_item["name"], label, spec_item.get("ah", False))
             if not it:
                 continue
             pct, src = None, "est"
@@ -128,6 +170,15 @@ def main():
             per_hour = kph * pct / 100.0 * spec_item.get("qty", 1)
             items.append({"id": it["id"], "name": it["name"], "quality": it["quality"], "chance": round(pct, 2),
                           "perHour": round(per_hour, 2), "src": src, "prof": (spec_item.get("prof") or "").lower() or None})
+
+        # everything else these mobs drop that's worth posting (the specs only name the headline items)
+        if mobs and not spec.get("no_extras"):
+            listed = {x["id"] for x in items}
+            for it, pct in loot_extras(db, mobs, listed):
+                items.append({"id": it["id"], "name": it["name"], "quality": it["quality"], "chance": round(pct, 2),
+                              "perHour": round(kph * pct / 100.0, 2), "src": "db", "prof": None})
+                n_db += 1
+                n_extra[0] += 1
 
         fishing = spec.get("fishing")
         if fishing:
@@ -184,7 +235,7 @@ def main():
         f.write("-- CMaNGOS classic-db and Wowhead (via ForeverPath_ClassicDB and QuestieDB) where available.\n")
         f.write("local _, ns = ...\n")
         f.write("ns.loot = " + lua(out) + "\n")
-    print(f"\nWrote {OUT}: {len(out)} farms")
+    print(f"\nWrote {OUT}: {len(out)} farms, {n_extra[0]} drops found beyond the specs")
 
 
 if __name__ == "__main__":

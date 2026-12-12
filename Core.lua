@@ -144,6 +144,8 @@ end
 -- Returns the visible farms (rank order) and a summary:
 --   { total, hiddenCan, hiddenFlag, hidden, anySeed }
 -- hiddenFlag only counts farms not already hidden by the can-do filter.
+ns.TOP_FARMS = 10 -- farms listed per level range, best first
+
 function ns.FarmsForBracket(bracketIndex)
   local bracket = data.brackets[bracketIndex]
   local filters = FarmerJoeDB.filters
@@ -174,7 +176,16 @@ function ns.FarmsForBracket(bracketIndex)
   end
   info.hidden = info.hiddenCan + info.hiddenFlag
   table.sort(out, function(a, b) return (a.displayRank or a.rank or 99) < (b.displayRank or b.rank or 99) end)
-  return out, info
+  -- only the best ns.TOP_FARMS are shown; the rest still get scanned so they can climb into it
+  info.all = out
+  info.beyondTop = math.max(0, #out - ns.TOP_FARMS)
+  local top = {}
+  info.live = 0
+  for i = 1, math.min(#out, ns.TOP_FARMS) do
+    top[i] = out[i]
+    if out[i].loot and out[i].loot.dynamic then info.live = info.live + 1 end
+  end
+  return top, info
 end
 
 ---------------------------------------------------------------- formatting
@@ -187,14 +198,19 @@ function ns.FormatGPH(f)
     return "~" .. ns.FormatGold(live)
   end
   local lo, hi = f.gphLow, f.gphHigh
-  if f.goldUpTo and hi then return string.format("up to %dg", hi) end
+  -- the bundled figures can be fractional (0.32g/hr), so no %d here
+  local function G(g)
+    if g >= 10 then return string.format("%.0f", g) end
+    return (string.format("%.1f", g):gsub("%.0$", ""))
+  end
+  if f.goldUpTo and hi then return "up to " .. G(hi) .. "g" end
   if lo and hi then
-    if lo == hi then return string.format("%dg", lo) end
-    return string.format("%d-%dg", lo, hi)
+    if lo == hi then return G(lo) .. "g" end
+    return G(lo) .. "-" .. G(hi) .. "g"
   elseif hi then
-    return string.format("up to %dg", hi)
+    return "up to " .. G(hi) .. "g"
   elseif lo then
-    return string.format("%dg+", lo)
+    return G(lo) .. "g+"
   end
   return nil -- unknown; callers show "?"
 end
