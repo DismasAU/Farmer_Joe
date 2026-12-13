@@ -168,7 +168,26 @@ def main():
         sl, minsk, yel, grey, mats, spell = r
         # trainer recipes carry minSkill 1; the skill to learn them is about 15 below yellow
         skill = minsk if minsk > 1 else max(1, yel - 15)
-        return profs.get(sl, str(sl)), skill, spell, mats
+        return profs.get(sl, str(sl)), skill, spell, apply_hotfix(iid, list(mats))
+
+    hotfixed = []
+
+    def apply_hotfix(iid, mats):
+        """Reagent counts from the WoW Forever hotfix the client tables predate (S.HOTFIX)."""
+        fix = S.HOTFIX.get(db.items[iid]["name"]) if iid in db.items else None
+        if not fix:
+            return mats
+        for reagent, new in fix.items():
+            rid = item_id(reagent)
+            if rid not in mats[0::2]:
+                sys.exit(f"hotfix: {reagent} is not a reagent of {db.items[iid]['name']}")
+            k = mats.index(rid)
+            if isinstance(new, tuple):          # reagent replaced by another
+                mats[k], mats[k + 1] = item_id(new[0]), new[1]
+            else:
+                mats[k + 1] = new
+        hotfixed.append(db.items[iid]["name"])
+        return mats
 
     def vendor_names(iid):
         """One Alliance and one Horde vendor that always stock the item, 'Name (Zone)'."""
@@ -315,6 +334,8 @@ def main():
     L.append("}")
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(L) + "\n")
+    missing = sorted(set(S.HOTFIX) - set(hotfixed))
+    print(f"hotfix applied to {len(set(hotfixed))} recipes; not in the build: {', '.join(missing) or 'none'}")
     print(f"wrote {OUT}: {sum(len(v) for v in specs.values())} specs, {len(items)} consumables, {len(mats)} materials")
     for mid, m in mats.items():
         if not any(k in m for k in ("vendor", "nodes", "mobs", "fish", "made", "craft")):

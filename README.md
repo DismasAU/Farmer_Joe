@@ -38,7 +38,7 @@ The window has four tabs: **Gold Farms**, **Consumables**, **Writs** and **My Fa
 
 ### Consumables
 - The best raid consumables for every class and spec (for example Arms / Fury and Protection for warriors), most benefit first: flask, elixirs, weapon oil or stone, food, then potions and runes.
-- The list is built for WoW Forever: it uses the client's own recipes and its new items (Elixir of the Grizzly, Elixir of the Phalanx, Greater Cleric's Elixir, Distilled Firewater and so on), with stat values checked against the client's spell tables.
+- The list is built for WoW Forever: it uses the client's own recipes and its new items (Elixir of the Grizzly, Elixir of the Phalanx, Greater Cleric's Elixir, Distilled Firewater and so on), with stat values checked against the client's spell tables. Reagent counts include the 11 December 2026 hotfix that cut the herbs needed for 26 Alchemy recipes.
 - **Your professions are flagged.** Each row says *You can make* when you have the profession at a high enough skill, shows your skill against the one needed when you're short, or names the profession you'd need.
 - **Detail panel:** the effect, auction price against materials cost and profit after the house cut, where the recipe comes from, the materials table, and **where to get each material**:
   - Farmer Joe farms that drop it (click one to open it in Gold Farms).
@@ -184,7 +184,7 @@ python tools/make_textures.py   # Media/*.tga
 
 - Drop data: CMaNGOS classic-db and Wowhead (via QuestieDB).
 - Craftsman's Writs: writ, quest and item IDs from the WoW: Forever client (as extracted by SKTools), checked against Wowhead; recipes from ForeverPath's client extract.
-- Consumables: role stacks from RankedBoost's WoW Forever consumables guide; stat values from EllesmereUI's buff reminder tables (checked against the WoW Forever client); recipes from ForeverPath's client extract; herb and ore nodes and vendors from ForeverPath_ClassicDB.
+- Consumables: role stacks from the WoW Forever raid consumables guides by ConquestCapped, Skycoach, Warcraft Tavern and RankedBoost; reagent counts corrected for Blizzard's 11 December 2026 Alchemy hotfix; stat values from EllesmereUI's buff reminder tables (checked against the WoW Forever client); recipes from ForeverPath's client extract; herb and ore nodes and vendors from ForeverPath_ClassicDB.
 - Live pricing: [Auctionator](https://www.curseforge.com/wow/addons/auctionator)'s public API.
 - Design: the "Coffee" palette and window design from the `WoW Forever Addon UI Mockups` handoff in this repository.
 
