@@ -1,13 +1,14 @@
 ## Interface: 16001
 ## Title: Farmer Joe
-## Notes: Gold farm guide by level bracket, priced live from your Auctionator scans.
-## Version: 0.11.0
+## Notes: Gold farms by level, best raid consumables per class, Craftsman's Writs and farming sessions, priced from your Auctionator scans.
+## Version: 0.12.0
 ## SavedVariables: FarmerJoeDB
 ## OptionalDeps: Auctionator
 
 Data.lua
 Loot.lua
 DropIndex.lua
+Consumables.lua
 Core.lua
 Prices.lua
 Dynamic.lua
@@ -16,5 +17,7 @@ Session.lua
 Writs.lua
 UI.lua
 SessionUI.lua
+ConsumablesUI.lua
 WritsUI.lua
+MyFarms.lua
 Minimap.lua

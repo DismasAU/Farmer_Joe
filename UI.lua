@@ -33,11 +33,13 @@ local DOT = "\194\183"     -- ·
 local APPROX = "\226\137\136" -- ≈
 
 -- Layout (frame-relative, top-left origin)
-local W, H = 840, 520
+local W, H = 840, 548
 local EDGE = 5                     -- 1 black + 2 bronze + 1 coffee + 1 black
 local PAD = 15
 local TITLE_H = 26
-local HEADER_Y = EDGE + TITLE_H + 1 + 8
+local TABS_Y = EDGE + TITLE_H + 1 + 5 -- feature tabs: Gold Farms, Consumables, Writs, My Farms
+local TAB_H = 22
+local HEADER_Y = TABS_Y + TAB_H + 8
 local HEADER_H = 30
 local BODY_Y = HEADER_Y + HEADER_H + 8
 local FOOT_H = 24
@@ -1405,11 +1407,11 @@ end
 
 ---------------------------------------------------------------- refresh
 function ns.Refresh()
-  if not frame or not frame:IsShown() then return end
+  if not frame or not frame:IsShown() or (frame.page and frame.page ~= "farms") then return end
   if not state.bracket then state.bracket = ns.BracketIndexForLevel(ns.player.level) end
   state.list, state.info = ns.FarmsForBracket(state.bracket)
 
-  local keep = false
+  local keep = state.selected ~= nil and state.selected == state.force -- opened from another page
   for _, f in ipairs(state.list) do if f == state.selected then keep = true break end end
   if not keep then state.selected = state.list[1] end
 
@@ -1422,7 +1424,7 @@ end
 
 local function SetBracket(i)
   state.bracket = math.max(1, math.min(#ns.data.brackets, i))
-  state.selected = nil
+  state.selected, state.force = nil, nil
   state.shownDetail = nil
   ScrollListTop()
   ns.Refresh()
@@ -1518,17 +1520,7 @@ local function BuildTitleBar()
     bar:RegisterForDrag("LeftButton")
     bar:SetScript("OnDragStart", function() frame:StartMoving() end)
     bar:SetScript("OnDragStop", function() frame:StopMovingOrSizing(); SavePosition() end)
-    local writs = FlatButton(bar, "Writs", 11, nil, 18)
-    writs:SetPoint("RIGHT", bar.close, "LEFT", -6, 0)
-    writs:SetScript("OnClick", function() if ns.ToggleWritsWindow then ns.ToggleWritsWindow() end end)
-    writs:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-      GameTooltip:AddLine("Craftsman's Writs", 1, 1, 1)
-      GameTooltip:AddLine("Every writ priced from your Auctionator scans, cheapest to fill first.", 0.78, 0.78, 0.78, true)
-      GameTooltip:Show()
-    end)
-    writs:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    frame.writsButton = writs
+    frame.titleSub = bar.sub
     return
   end
   local bar = CreateFrame("Frame", nil, frame)
@@ -1588,18 +1580,7 @@ local function BuildTitleBar()
   close:SetFrameLevel(bar:GetFrameLevel() + 5)
   close:SetScript("OnClick", function() frame:Hide() end)
 
-  local writs = ClayButton(frame, "Writs", 11, nil, 18)
-  writs:SetPoint("RIGHT", close, "LEFT", -2, 0)
-  writs:SetFrameLevel(bar:GetFrameLevel() + 5)
-  writs:SetScript("OnClick", function() if ns.ToggleWritsWindow then ns.ToggleWritsWindow() end end)
-  writs:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:AddLine("Craftsman's Writs", 1, 1, 1)
-    GameTooltip:AddLine("Every writ priced from your Auctionator scans, cheapest to fill first.", 0.78, 0.78, 0.78, true)
-    GameTooltip:Show()
-  end)
-  writs:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  frame.writsButton = writs
+  frame.titleSub = sub
 end
 
 local function BuildPortrait()
@@ -1616,7 +1597,7 @@ local function BuildPortrait()
 end
 
 local function BuildHeader()
-  local hdr = CreateFrame("Frame", nil, frame)
+  local hdr = CreateFrame("Frame", nil, frame.farmsPage)
   hdr:SetPoint("TOPLEFT", ns.Flat() and PAD or (1 + 58), -HEADER_Y)
   hdr:SetPoint("TOPRIGHT", -PAD, -HEADER_Y)
   hdr:SetHeight(HEADER_H)
@@ -1682,7 +1663,7 @@ local function Inset(panel, top, bottom)
 end
 
 local function BuildList()
-  local list = CreateFrame("Frame", nil, frame)
+  local list = CreateFrame("Frame", nil, frame.farmsPage)
   list:SetPoint("TOPLEFT", PAD, -BODY_Y)
   list:SetPoint("BOTTOMLEFT", PAD, BODY_BOTTOM)
   list:SetWidth(LIST_W)
@@ -1841,7 +1822,7 @@ local function BuildList()
 end
 
 local function BuildDetailPanel()
-  local panel = CreateFrame("Frame", nil, frame)
+  local panel = CreateFrame("Frame", nil, frame.farmsPage)
   panel:SetPoint("TOPLEFT", PAD + LIST_W + GAP, -BODY_Y)
   panel:SetPoint("BOTTOMRIGHT", -PAD, BODY_BOTTOM)
   Inset(panel, C.detailTop, C.detailBottom)
@@ -1959,7 +1940,7 @@ local function BuildDetailPanel()
 end
 
 local function BuildFooter()
-  local foot = CreateFrame("Frame", nil, frame)
+  local foot = CreateFrame("Frame", nil, frame.farmsPage)
   foot:SetPoint("BOTTOMLEFT", PAD, 1 + 6)
   foot:SetPoint("BOTTOMRIGHT", -PAD, 1 + 6)
   foot:SetHeight(FOOT_H + 1)
@@ -1994,6 +1975,165 @@ local function BuildFooter()
   frame.footLeft:SetPoint("LEFT", ns.Flat() and 0 or 26, -1)
 end
 
+---------------------------------------------------------------- pages (feature tabs)
+-- Other files add pages with ns.RegisterPage; each is built the first time it's shown.
+--   def = { key, label, order, sub (title-bar subtitle), build(page), update(page), tip }
+local pageDefs = {
+  { key = "farms", label = "Gold Farms", order = 1, sub = "Gold farms for your level",
+    tip = "The best gold farms for each level range, priced from your Auctionator scans." },
+}
+function ns.RegisterPage(def)
+  pageDefs[#pageDefs + 1] = def
+  table.sort(pageDefs, function(a, b) return (a.order or 99) < (b.order or 99) end)
+end
+
+local function PageDef(key)
+  for _, d in ipairs(pageDefs) do if d.key == key then return d end end
+end
+
+local function UpdateTabs()
+  for _, b in ipairs(frame.tabs or {}) do
+    local on = b.key == frame.page
+    local c = on and C.mustard or (ns.Flat() and GREY or C.bronze)
+    b.color = c
+    b.text:SetTextColor(c[1], c[2], c[3])
+    b.under:SetShown(on)
+    b.bg:SetShown(on)
+  end
+end
+
+local function ShowPage(key)
+  local def = PageDef(key) or pageDefs[1]
+  key = def.key
+  frame.page = key
+  FarmerJoeDB.page = key
+  for k, p in pairs(frame.pages) do if k ~= key then p:Hide() end end
+  local p = frame.pages[key]
+  if not p then
+    p = CreateFrame("Frame", nil, frame)
+    p:SetAllPoints(frame)
+    p:SetFrameLevel(frame:GetFrameLevel() + 2)
+    frame.pages[key] = p
+    if def.build then def.build(p) end
+  end
+  p:Show()
+  if frame.titleSub and def.sub then frame.titleSub:SetText(def.sub) end
+  UpdateTabs()
+  GameTooltip:Hide()
+  if key == "farms" then ns.Refresh() elseif def.update then def.update(p) end
+end
+
+local function BuildTabs()
+  local bar = CreateFrame("Frame", nil, frame)
+  bar:SetPoint("TOPLEFT", ns.Flat() and (PAD - 6) or 70, -TABS_Y)
+  bar:SetPoint("TOPRIGHT", -PAD, -TABS_Y)
+  bar:SetHeight(TAB_H)
+  bar:SetFrameLevel(frame:GetFrameLevel() + 6)
+  local rule = Solid(bar, "BORDER", 0, ns.Flat() and C.white or C.bronze, ns.Flat() and 0.08 or 0.35)
+  rule:SetPoint("BOTTOMLEFT", 6, 0); rule:SetPoint("BOTTOMRIGHT", 0, 0); rule:SetHeight(1)
+  frame.tabs = {}
+  local prev
+  for _, def in ipairs(pageDefs) do
+    local b = TextButton(bar, def.label, 13, GREY, nil, TAB_H)
+    b:SetWidth(math.ceil(b.text:GetStringWidth()) + 22)
+    if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0) else b:SetPoint("LEFT", 0, 0) end
+    b.key = def.key
+    b.bg = Solid(b, "BACKGROUND", 0, C.mustard, 0.08)
+    b.bg:SetAllPoints()
+    b.under = Solid(b, "ARTWORK", 0, C.mustard, 0.95)
+    b.under:SetPoint("BOTTOMLEFT", 0, 0); b.under:SetPoint("BOTTOMRIGHT", 0, 0); b.under:SetHeight(2)
+    b:SetScript("OnClick", function(self) ShowPage(self.key) end)
+    b:SetScript("OnEnter", function(self)
+      self.text:SetTextColor(1, 1, 1)
+      if def.tip then
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(def.label, 1, 1, 1)
+        GameTooltip:AddLine(def.tip, 0.78, 0.78, 0.78, true)
+        GameTooltip:Show()
+      end
+    end)
+    frame.tabs[#frame.tabs + 1] = b
+    prev = b
+  end
+  -- a free farming session, not tied to a farm: always one click away
+  local free = ClayButton(bar, "Start farming here", 11, nil, 18)
+  free:SetPoint("RIGHT", 0, 1)
+  free:SetScript("OnClick", function() ns.StartFreeSession() end)
+  free:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine("Start a farming session here", 1, 1, 1)
+    GameTooltip:AddLine("Track any spot, even one Farmer Joe doesn't list: loot, gold per hour, what to vendor. When you stop, save it as one of your own farms.", 0.78, 0.78, 0.78, true)
+    GameTooltip:Show()
+  end)
+  free:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  frame.freeButton = free
+end
+
+-- A scrolling detail pane the size of the Gold Farms one, with its own layout engine (see Doc).
+-- Returns obj with obj.doc (Begin/Text/Heading/Table/...), obj.panel, and obj:Finish(resetScroll).
+local function NewDocPanel(parent)
+  local panel = CreateFrame("Frame", nil, parent)
+  panel:SetPoint("TOPLEFT", PAD + LIST_W + GAP, -BODY_Y)
+  panel:SetPoint("BOTTOMRIGHT", -PAD, BODY_BOTTOM)
+  Inset(panel, C.detailTop, C.detailBottom)
+  local scroll = CreateFrame("ScrollFrame", nil, panel)
+  scroll:SetPoint("TOPLEFT", 2, -2)
+  scroll:SetPoint("BOTTOMRIGHT", -(2 + BAR_ROOM), 2)
+  local bar = SlimBar(panel, function(v) scroll:SetVerticalScroll(v) end)
+  bar:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -5, -6)
+  bar:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -5, 6)
+  bar.step = 40
+  scroll:EnableMouseWheel(true)
+  scroll:SetScript("OnMouseWheel", function(_, delta) bar:Scroll(delta) end)
+  local child = CreateFrame("Frame", nil, scroll)
+  child:SetSize(CHILD_W, 1)
+  scroll:SetScrollChild(child)
+  local doc = setmetatable({ y = 0, fs = {}, nfs = 0, pools = {}, child = child }, { __index = Doc })
+  local obj = { panel = panel, scroll = scroll, bar = bar, doc = doc, child = child }
+  function obj:Finish(resetScroll)
+    child:SetHeight(doc.y + 14)
+    if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
+    local viewH = scroll:GetHeight()
+    bar:SetRange(child:GetHeight(), viewH)
+    bar.page = math.max(20, viewH - 40)
+    if resetScroll then bar:SetValue(0) end
+    scroll:SetVerticalScroll(bar.value)
+  end
+  return obj
+end
+
+-- Layout shared with the other pages.
+ns.Kit.Layout = { W = W, H = H, PAD = PAD, EDGE = EDGE, BODY_Y = BODY_Y, HEADER_Y = HEADER_Y, HEADER_H = HEADER_H,
+  BODY_BOTTOM = BODY_BOTTOM, FOOT_H = FOOT_H, LIST_W = LIST_W, GAP = GAP, DETAIL_W = DETAIL_W, DOC_W = DOC_W,
+  DOC_X = DOC_X, BAR_ROOM = BAR_ROOM, ROW_H = ROW_H, COLHEAD_H = COLHEAD_H }
+ns.Kit.NewDocPanel = NewDocPanel
+ns.Kit.Inset = Inset
+ns.Kit.ArrowButton = ArrowButton
+ns.Kit.FlatButton = FlatButton
+ns.Kit.FormatChance = FormatChance
+ns.Kit.FormatQty = FormatQty
+ns.Kit.QualityColor = QualityColor
+ns.Kit.HEX = HEX
+ns.Kit.Capitalise = Capitalise
+
+-- Footer rule + left text, the same as the Gold Farms footer, for other pages.
+function ns.Kit.PageFooter(page)
+  local foot = CreateFrame("Frame", nil, page)
+  foot:SetPoint("BOTTOMLEFT", PAD, 1 + 6)
+  foot:SetPoint("BOTTOMRIGHT", -PAD, 1 + 6)
+  foot:SetHeight(FOOT_H + 1)
+  local left = foot:CreateTexture(nil, "BORDER")
+  left:SetPoint("TOPLEFT"); left:SetPoint("TOPRIGHT", foot, "TOP", 0, 0); left:SetHeight(1)
+  if ns.Flat() then left:SetColorTexture(1, 1, 1, 0.08) else Gradient(left, "HORIZONTAL", C.bronze, C.bronze, 0, 0.6) end
+  local right = foot:CreateTexture(nil, "BORDER")
+  right:SetPoint("TOPLEFT", foot, "TOP", 0, 0); right:SetPoint("TOPRIGHT"); right:SetHeight(1)
+  if ns.Flat() then right:SetColorTexture(1, 1, 1, 0.08) else Gradient(right, "HORIZONTAL", C.bronze, C.bronze, 0.6, 0) end
+  foot.text = FS(foot, NARROW, 12, C.bronze)
+  foot.text:SetJustifyV("MIDDLE")
+  foot.text:SetPoint("LEFT", ns.Flat() and 0 or 26, -1)
+  return foot
+end
+
 local function Build()
   frame = CreateFrame("Frame", "FarmerJoeFrame", UIParent)
   frame:SetSize(W, H)
@@ -2009,6 +2149,12 @@ local function Build()
 
   BuildChrome()
   BuildTitleBar()
+  frame.pages = {}
+  frame.farmsPage = CreateFrame("Frame", nil, frame)
+  frame.farmsPage:SetAllPoints(frame)
+  frame.farmsPage:SetFrameLevel(frame:GetFrameLevel() + 2)
+  frame.pages.farms = frame.farmsPage
+  BuildTabs()
   BuildHeader()
   BuildList()
   BuildDetailPanel()
@@ -2025,7 +2171,7 @@ local function Build()
       state.shownDetail = nil
       ScrollListTop()
     end
-    ns.Refresh()
+    ShowPage(frame.page or FarmerJoeDB.page or "farms")
   end)
   frame:SetScript("OnHide", function() GameTooltip:Hide() end)
   frame:Hide()
@@ -2052,6 +2198,34 @@ end
 function ns.Toggle()
   if not frame then Build() end
   if frame:IsShown() then frame:Hide() else frame:Show() end
+end
+
+-- Open the main window on a page ("farms", "consumables", "writs", "myfarms"); toggles it shut
+-- when that page is already showing and toggle is set.
+function ns.ShowPage(key, toggle)
+  if not frame then Build() end
+  if frame:IsShown() and frame.page == key then
+    if toggle then frame:Hide() end
+    return
+  end
+  frame.page = key
+  if frame:IsShown() then ShowPage(key) else frame:Show() end
+end
+
+function ns.CurrentPage() return frame and frame:IsShown() and frame.page end
+
+-- Jump to a farm in the Gold Farms page (from Consumables' "where to farm").
+function ns.ShowFarm(f)
+  if not frame then Build() end
+  state.keep = true
+  state.bracket = nil
+  for i, b in ipairs(ns.data.brackets) do if b == f.bracket then state.bracket = i end end
+  state.bracket = state.bracket or ns.BracketIndexForLevel(ns.player.level)
+  state.selected, state.force = f, f
+  state.shownDetail = nil
+  ScrollListTop()
+  frame.page = "farms"
+  if frame:IsShown() then state.keep = false; ShowPage("farms") else frame:Show() end
 end
 
 function ns.Reopen()

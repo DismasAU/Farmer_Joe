@@ -8,8 +8,12 @@ local K = ns.Kit
 local C, FS, Solid, Gradient, Edge = K.C, K.FS, K.Solid, K.Gradient, K.Edge
 local FRIZ, NARROW, DOT = K.FRIZ, K.NARROW, K.DOT
 
-local WW, WH = 530, 520
-local PAD = 13
+-- The writs page sits in the main window under its feature tabs; this frame is inset so its own
+-- layout (headline at y 36) lines up with the other pages' content.
+local L = K.Layout
+local TOP = L.HEADER_Y - 36
+local WW, WH = L.W - 4, L.H - TOP
+local PAD = L.PAD - 2
 local ROW_H = 22
 local LIST_Y = 150                       -- top of the list (below its column header)
 local FOOT = 12 + 22 + 10
@@ -165,17 +169,9 @@ end
 local function Sub() return ns.Flat() and K.GREY or C.bronze end
 local DASH = "|cff7D7457-|r"
 
-local function SavePosition()
-  local l, t = win:GetLeft(), win:GetTop()
-  if not (l and t) then return end
-  win:ClearAllPoints()
-  win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
-  FarmerJoeDB.writsWindow = { x = l, y = t }
-end
-
 ---------------------------------------------------------------- update
 local function Update()
-  if not win or not win:IsShown() then return end
+  if not win or not win:IsVisible() then return end
   local o = Opt()
   local rows, held = ns.WritRows(o)
   win.rowsData = rows
@@ -265,47 +261,6 @@ end
 ns.UpdateWritsWindow = Update
 
 ---------------------------------------------------------------- build
-local function Chrome()
-  if ns.Flat() then K.FlatChrome(win); return end
-  local bg = win:CreateTexture(nil, "BACKGROUND", nil, -7)
-  bg:SetAllPoints()
-  Gradient(bg, "VERTICAL", C.frameTop, C.coffee)
-  for i = 1, 6 do Edge(win, -i, 1, C.black, 0.32 * (1 - i / 7) ^ 1.5, "BACKGROUND", -8) end
-  Edge(win, 0, 1, C.black, 1, "BORDER", 0)
-  Edge(win, 1, 2, C.bronze, 1, "BORDER", 0)
-  Edge(win, 3, 1, C.coffee, 1, "BORDER", 0)
-end
-
-local function Hide() win:Hide() end
-
-local function TitleBar()
-  local bar
-  if ns.Flat() then
-    bar = K.FlatTitle(win, "Craftsman's Writs", "Cheapest to fill", Hide, 13)
-  else
-    bar = CreateFrame("Frame", nil, win)
-    bar:SetPoint("TOPLEFT", 5, -5); bar:SetPoint("TOPRIGHT", -5, -5)
-    bar:SetHeight(25)
-    local bg = bar:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    Gradient(bg, "VERTICAL", C.titleTop, C.coffee)
-    local line = Solid(bar, "BORDER", 0, C.bronze)
-    line:SetPoint("BOTTOMLEFT"); line:SetPoint("BOTTOMRIGHT"); line:SetHeight(1)
-    local t = FS(bar, FRIZ, 13, C.mustard)
-    t:SetJustifyV("MIDDLE"); t:SetPoint("CENTER", 0, 0)
-    t:SetText("Craftsman's Writs")
-    local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
-    close:SetSize(24, 24)
-    close:SetPoint("CENTER", win, "TOPRIGHT", -17, -17)
-    close:SetFrameLevel(bar:GetFrameLevel() + 5)
-    close:SetScript("OnClick", Hide)
-  end
-  bar:EnableMouse(true)
-  bar:RegisterForDrag("LeftButton")
-  bar:SetScript("OnDragStart", function() win:StartMoving() end)
-  bar:SetScript("OnDragStop", function() win:StopMovingOrSizing(); SavePosition() end)
-end
-
 local function Tip(self, title, text)
   GameTooltip:SetOwner(self, "ANCHOR_TOP")
   GameTooltip:AddLine(title, 1, 1, 1)
@@ -399,21 +354,10 @@ local function Row(i)
   return row
 end
 
-local function Build()
-  win = CreateFrame("Frame", "FarmerJoeWritsFrame", UIParent)
-  win:SetSize(WW, WH)
-  win:SetFrameStrata("HIGH")
-  win:SetToplevel(true)
-  win:SetMovable(true)
-  win:EnableMouse(true)
-  win:SetClampedToScreen(true)
-  if win.SetDontSavePosition then win:SetDontSavePosition(true) end
-  local p = FarmerJoeDB.writsWindow
-  if p then win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", p.x, p.y) else win:SetPoint("CENTER", 120, 20) end
-  tinsert(UISpecialFrames, "FarmerJoeWritsFrame")
-
-  Chrome()
-  TitleBar()
+local function Build(page)
+  win = CreateFrame("Frame", nil, page)
+  win:SetPoint("TOPLEFT", 2, -TOP)
+  win:SetPoint("BOTTOMRIGHT", -2, 0)
 
   -- headline: cheapest writ
   local y = 36
@@ -541,19 +485,17 @@ local function Build()
 
   win:SetScript("OnShow", Update)
   win:SetScript("OnHide", function() GameTooltip:Hide() end)
-  win:Hide()
 end
 
 ---------------------------------------------------------------- public
-function ns.ShowWritsWindow()
-  if not win then Build() end
-  win:Show()
-  Update()
-end
+ns.RegisterPage({
+  key = "writs", label = "Writs", order = 3, sub = "Craftsman's Writs, cheapest to fill",
+  tip = "Every Craftsman's Writ priced from your Auctionator scans, cheapest to fill first.",
+  build = Build, update = function() offset = offset or 0; Update() end,
+})
 
-function ns.ToggleWritsWindow()
-  if win and win:IsShown() then win:Hide() else ns.ShowWritsWindow() end
-end
+function ns.ShowWritsWindow() ns.ShowPage("writs") end
+function ns.ToggleWritsWindow() ns.ShowPage("writs", true) end
 
 -- keep it current: new prices (ns.Refresh runs after each Auctionator update), bags, hand-ins, the AH
 if ns.Refresh then hooksecurefunc(ns, "Refresh", function() Update() end) end
@@ -565,7 +507,7 @@ ev:RegisterEvent("AUCTION_HOUSE_CLOSED")
 ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 local queued = false
 ev:SetScript("OnEvent", function()
-  if queued or not (win and win:IsShown()) then return end
+  if queued or not (win and win:IsVisible()) then return end
   queued = true
   C_Timer.After(0.3, function() queued = false; Update() end)
 end)

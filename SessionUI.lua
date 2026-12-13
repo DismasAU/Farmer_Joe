@@ -139,7 +139,7 @@ local function Update()
 
   UpdateRows(t, s)
   if not s then
-    win.empty:SetText("Pick a farm in Farmer Joe and press |cffF7CE5BStart farming session|r, or start one here to track whatever you farm.")
+    win.empty:SetText("Pick a farm in Farmer Joe and press |cffF7CE5BStart farming session|r, or start one here to track whatever you farm. Save it as your own farm when you stop.")
     win.empty:Show()
   elseif #t.rows == 0 then
     win.empty:SetText(st == "running" and "Nothing looted yet. Go kill something." or "Nothing was looted.")
@@ -157,6 +157,10 @@ local function Update()
   secondary.label:SetText(st == "finished" and "Clear" or "Stop")
   secondary:SetShown(st ~= nil)
   for _, b in ipairs({ primary, secondary }) do b:SetWidth(math.ceil(b.label:GetStringWidth()) + 24) end
+  -- a finished session that isn't on a saved farm yet can become one
+  local canSave = st == "finished" and not s.savedAs and not s.custom and t.elapsed > 0 and ns.OpenSaveFarmDialog
+  win.saveFarm:SetShown(canSave and true or false)
+  win.cut:SetShown(not canSave)
 end
 ns.UpdateSessionWindow = Update
 
@@ -595,6 +599,18 @@ local function Build()
   cut:SetJustifyV("MIDDLE")
   cut:SetPoint("BOTTOMRIGHT", -PAD - 4, 12 + 5)
   cut:SetText(string.format("AH cut %d%%", ns.AH_CUT * 100))
+  win.cut = cut
+  win.saveFarm = K.ClayButton(full, "Save as farm", 11, nil, 22)
+  win.saveFarm:SetPoint("BOTTOMRIGHT", -PAD, 12)
+  win.saveFarm:SetScript("OnClick", function() ns.OpenSaveFarmDialog() end)
+  win.saveFarm:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("Save this spot as one of your farms", 1, 1, 1)
+    GameTooltip:AddLine("Give it a name and description. It appears under My Farms in Farmer Joe, and later sessions on it add to its totals.", 0.78, 0.78, 0.78, true)
+    GameTooltip:Show()
+  end)
+  win.saveFarm:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  win.saveFarm:Hide()
 
   BuildMini()
   ApplyExpanded()

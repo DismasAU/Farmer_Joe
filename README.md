@@ -1,6 +1,8 @@
 # Farmer Joe
 
-**A gold farming guide for WoW Classic Era / WoW Forever.** Farmer Joe shows the best gold farms for your level and prices them from your own Auctionator scans. It can also track your farming sessions and tell you which loot to vendor and which to auction.
+**A gold farming companion for WoW Classic Era / WoW Forever.** Farmer Joe shows the best gold farms for your level and prices them from your own Auctionator scans. It lists the best raid consumables for your class and where to farm their materials, prices Craftsman's Writs, and tracks your farming sessions, including ones you save as your own farms.
+
+The window has four tabs: **Gold Farms**, **Consumables**, **Writs** and **My Farms**. A **Start farming here** button beside them starts a session anywhere.
 
 > **Status: beta.** Farmer Joe has only been tested against a mocked game client, so expect rough edges in game. Bug reports are welcome under [Issues](../../issues).
 
@@ -34,8 +36,25 @@
 - One click opens the world map on the farm's zone. It drops a pin on the main spot, adds dots at the other spawn points and sets a waypoint.
 - Right-click a pin to clear the pins. The Farmer Joe window comes back when you close the map.
 
+### Consumables
+- The best raid consumables for every class and spec (for example Arms / Fury and Protection for warriors), most benefit first: flask, elixirs, weapon oil or stone, food, then potions and runes.
+- The list is built for WoW Forever: it uses the client's own recipes and its new items (Elixir of the Grizzly, Elixir of the Phalanx, Greater Cleric's Elixir, Distilled Firewater and so on), with stat values checked against the client's spell tables.
+- **Your professions are flagged.** Each row says *You can make* when you have the profession at a high enough skill, shows your skill against the one needed when you're short, or names the profession you'd need.
+- **Detail panel:** the effect, auction price against materials cost and profit after the house cut, where the recipe comes from, the materials table, and **where to get each material**:
+  - Farmer Joe farms that drop it (click one to open it in Gold Farms).
+  - Herb or ore nodes by zone, with the skill needed.
+  - The best mobs to farm it from, with level, zone and drop chance.
+  - Vendors, fishing, and materials that are themselves crafted (for example Stonescale Oil).
+- At the auction house, **Scan these prices** searches the whole list and its materials.
+
+### My Farms: your own farming spots
+- **Start farming here** (top right of the window, the My Farms tab, or `/fj start`) starts a session that isn't tied to a listed farm, so you can test any spot.
+- When you stop, choose **Save as farm** in the session tracker and give it a name and description. Farmer Joe remembers where you were standing (zone, subzone and map position).
+- Each later session started on a saved farm adds a run. Its gold per hour, best run, time farmed and loot per hour build up over time.
+- Show a saved farm on the world map, rename or edit its description, or delete it.
+
 ### Farming session tracker
-- Start a session from any farm, or a free session from the tracker. It then records every item you loot and every coin you pick up.
+- Start a session from any farm, from one of your saved farms, or a free session anywhere. It then records every item you loot and every coin you pick up.
 - **Live stats:**
   - Time farmed.
   - Total value.
@@ -48,7 +67,7 @@
 - Grey items count as vendor trash unless they auction for 5g or more.
 - Hover an item to see its vendor price, its auction price, the price after the cut, and why it got its badge.
 - Pause and resume whenever you like. Sessions survive `/reload` and logging out, and time spent offline doesn't count.
-- Stopping a session prints a summary to chat.
+- Stopping a session prints a summary to chat. A free session can then be saved as one of your farms.
 
 ### Craftsman's Writs
 - Prices all 150 Craftsman's Writs (45 Journeyman, 60 Expert, 45 Artisan) from your Auctionator scans and puts the cheapest to fill on top.
@@ -57,7 +76,7 @@
 - Sort by total cost, or by cost per 100 reputation (about 75 / 125 / 200 rep for Journeyman / Expert / Artisan).
 - Filter by tier, show only the writs you have, and hide the ones already handed in today (each writ is a daily).
 - At the auction house, **Scan writs** searches every writ shown and its item. Clicking a row searches just that one.
-- Open it with the **Writs** button in the title bar, `/fj writs`, or shift-click the minimap button.
+- Open it with the **Writs** tab, `/fj writs`, or shift-click the minimap button.
 
 ---
 
@@ -82,8 +101,10 @@ Supported client: Classic Era, `## Interface: 16001`.
 |---|---|
 | Open / close the guide | `/fj`, or left-click the minimap button |
 | Session tracker | `/fj session`, or right-click the minimap button |
-| Start a free session | `/fj start` |
-| Craftsman's Writs | `/fj writs`, the **Writs** button, or shift-click the minimap button |
+| Start a free session | `/fj start`, or **Start farming here** in the window |
+| Best consumables for your class | `/fj consumables`, or the **Consumables** tab |
+| Your saved farms | `/fj myfarms`, or the **My Farms** tab |
+| Craftsman's Writs | `/fj writs`, the **Writs** tab, or shift-click the minimap button |
 | Pause / resume a session | `/fj pause` |
 | Stop a session | `/fj stop` |
 | Scan your bracket's items (at the AH) | `/fj scan` |
@@ -128,14 +149,17 @@ Core.lua            player state, filters, formatting, slash commands
 Data.lua            farm list by bracket (generated)
 Loot.lua            per-farm loot tables (generated)
 DropIndex.lua       mob drop index for the live farm finder (generated)
+Consumables.lua     best-in-slot consumables per class and spec, recipes and material sources (generated)
 Prices.lua          Auctionator pricing, thin/crashing/HOT flags, ranking
 Dynamic.lua         live farm finder
 MapPins.lua         world map pins and waypoints
 Session.lua         farming session tracking and sell advice
-UI.lua              main window
+UI.lua              main window, its tabs and the Gold Farms page
 SessionUI.lua       session tracker window
+ConsumablesUI.lua   Consumables page
 Writs.lua           every Craftsman's Writ, its item, tier and recipe (generated)
-WritsUI.lua         Craftsman's Writs pricing and window
+WritsUI.lua         Craftsman's Writs pricing and the Writs page
+MyFarms.lua         saved farms, the Save as farm dialog and the My Farms page
 Minimap.lua         minimap button
 Media/              textures (generated by tools/make_textures.py)
 tools/              Python scripts that build the data and texture files
@@ -150,6 +174,7 @@ python tools/cmangos.py --fetch # full CMaNGOS loot tables into tools/.cmangos (
 python tools/build_loot.py      # Loot.lua (farm loot specs live in tools/farm_specs.py)
 python tools/build_drops.py     # DropIndex.lua (kill rates from QuestieDB spawn points; tools/kills.py has the rules)
 python tools/build_writs.py     # Writs.lua (checks every writ against Wowhead; --scan looks for new ones)
+python tools/build_consumables.py # Consumables.lua (lists and effects live in tools/consumable_specs.py)
 python tools/make_textures.py   # Media/*.tga
 ```
 
@@ -159,6 +184,7 @@ python tools/make_textures.py   # Media/*.tga
 
 - Drop data: CMaNGOS classic-db and Wowhead (via QuestieDB).
 - Craftsman's Writs: writ, quest and item IDs from the WoW: Forever client (as extracted by SKTools), checked against Wowhead; recipes from ForeverPath's client extract.
+- Consumables: role stacks from RankedBoost's WoW Forever consumables guide; stat values from EllesmereUI's buff reminder tables (checked against the WoW Forever client); recipes from ForeverPath's client extract; herb and ore nodes and vendors from ForeverPath_ClassicDB.
 - Live pricing: [Auctionator](https://www.curseforge.com/wow/addons/auctionator)'s public API.
 - Design: the "Coffee" palette and window design from the `WoW Forever Addon UI Mockups` handoff in this repository.
 

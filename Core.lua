@@ -10,7 +10,7 @@ ns.MEDIA = "Interface\\AddOns\\" .. addonName .. "\\Media\\"
 -- Look: "flat" (default; translucent black like the quest tracker header) or "classic" (Coffee frame).
 function ns.Flat() return not (FarmerJoeDB and FarmerJoeDB.theme == "classic") end
 
-ns.player = { level = 1, class = nil, className = nil, profs = {} }
+ns.player = { level = 1, class = nil, className = nil, profs = {}, ranks = {} }
 
 local function Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cffF7CE5BFarmer Joe:|r " .. tostring(msg))
@@ -43,23 +43,30 @@ end
 
 ---------------------------------------------------------------- player state
 local function ScanProfessions()
-  local profs = {}
+  local profs, ranks = {}, {}
   if GetProfessions and GetProfessionInfo then
     for _, idx in pairs({ GetProfessions() }) do
       if idx then
-        local name = GetProfessionInfo(idx)
-        if name then profs[name:lower()] = true end
+        local name, _, rank = GetProfessionInfo(idx)
+        if name then profs[name:lower()] = true; ranks[name:lower()] = rank end
       end
     end
   end
   if GetNumSkillLines and GetSkillLineInfo then
     for i = 1, GetNumSkillLines() do
-      local name, isHeader = GetSkillLineInfo(i)
-      if name and not isHeader then profs[name:lower()] = true end
+      local name, isHeader, _, rank = GetSkillLineInfo(i)
+      if name and not isHeader then
+        profs[name:lower()] = true
+        if type(rank) == "number" then ranks[name:lower()] = rank end
+      end
     end
   end
   ns.player.profs = profs
+  ns.player.ranks = ranks
 end
+
+-- Skill rank in a profession (0 when you don't have it).
+function ns.ProfRank(p) return (ns.player.ranks and ns.player.ranks[p:lower()]) or 0 end
 
 local function ScanPlayer()
   ns.player.level = UnitLevel("player") or 1
@@ -298,14 +305,18 @@ SlashCmdList.FARMERJOE = function(msg)
     if ns.ToggleWritsWindow then ns.ToggleWritsWindow() end
   elseif msg == "session" then
     if ns.ToggleSessionWindow then ns.ToggleSessionWindow() end
+  elseif msg == "consumables" or msg == "cons" or msg == "bis" then
+    if ns.ShowPage then ns.ShowPage("consumables", true) end
+  elseif msg == "myfarms" or msg == "farms" then
+    if ns.ShowPage then ns.ShowPage("myfarms", true) end
   elseif msg == "start" then
-    ns.StartSession(nil)
+    ns.StartFreeSession()
   elseif msg == "stop" then
     if ns.Session() then ns.StopSession() else Print("No session running.") end
   elseif msg == "pause" then
     if ns.SessionState() == "paused" then ns.ResumeSession() else ns.PauseSession() end
   elseif msg == "help" then
-    Print("/fj - toggle window | /fj scan - scan your bracket's items at the AH | /fj session - session tracker | /fj writs - cheapest Craftsman's Writs | /fj start, /fj pause, /fj stop - farming session | /fj theme - flat or classic look | /fj live - show/hide live finds | /fj clearpins - remove map pins | /fj minimap - show/hide minimap button | /fj build | /fj info | /fj reset - recenter window")
+    Print("/fj - toggle window | /fj scan - scan your bracket's items at the AH | /fj session - session tracker | /fj writs - cheapest Craftsman's Writs | /fj consumables - best consumables for your class | /fj myfarms - your saved farms | /fj start, /fj pause, /fj stop - farming session | /fj theme - flat or classic look | /fj live - show/hide live finds | /fj clearpins - remove map pins | /fj minimap - show/hide minimap button | /fj build | /fj info | /fj reset - recenter window")
   else
     ScanPlayer()
     if ns.Toggle then ns.Toggle() end

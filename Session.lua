@@ -100,15 +100,50 @@ local function FarmEstimate(f)
   return f.gphHigh or f.gphLow
 end
 
+-- Where the player is standing: zone, subzone, uiMapID and 0-1 map coordinates (any can be nil).
+function ns.PlayerSpot()
+  local spot = {
+    zone = GetRealZoneText and GetRealZoneText() or nil,
+    subzone = GetSubZoneText and GetSubZoneText() or nil,
+  }
+  if spot.subzone == "" then spot.subzone = nil end
+  if C_Map and C_Map.GetBestMapForUnit then
+    local ok, mapID = pcall(C_Map.GetBestMapForUnit, "player")
+    if ok and mapID then
+      spot.mapID = mapID
+      local ok2, pos = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
+      if ok2 and pos then
+        local x, y = pos.x, pos.y
+        if not x and pos.GetXY then x, y = pos:GetXY() end
+        if x and y and (x > 0 or y > 0) then spot.x, spot.y = x, y end
+      end
+    end
+  end
+  return spot
+end
+
+-- farm: a Farmer Joe farm, one of your saved farms (farm.custom = its id), or nil for free farming.
 function ns.StartSession(farm)
+  local spot = ns.PlayerSpot()
   FarmerJoeDB.session = {
     started = Now(), pausedTotal = 0, copper = 0, items = {}, seen = {}, nseen = 0,
-    farm = farm and farm.name, zone = farm and farm.zone, bracket = farm and farm.bracket,
-    estimate = FarmEstimate(farm),
+    farm = farm and farm.name, zone = (farm and farm.zone) or spot.zone, bracket = farm and farm.bracket,
+    estimate = FarmEstimate(farm), custom = farm and farm.custom,
+    spot = spot, level = UnitLevel and UnitLevel("player") or nil,
   }
   ns.Print(farm and ("Session started: " .. farm.name .. ". Loot away.") or "Session started. Loot away.")
   Changed()
   if ns.ShowSessionWindow then ns.ShowSessionWindow() end
+end
+
+-- Start a session not tied to any farm (asks first when one is already running).
+function ns.StartFreeSession(farm)
+  local st = ns.SessionState()
+  if st == "running" or st == "paused" then
+    StaticPopup_Show("FARMERJOE_NEW_SESSION", ns.Session().farm or "free farming", nil, farm)
+  else
+    ns.StartSession(farm)
+  end
 end
 
 function ns.PauseSession()
@@ -141,6 +176,7 @@ function ns.StopSession()
   if s.pausedAt then s.pausedTotal = (s.pausedTotal or 0) + (Now() - s.pausedAt); s.pausedAt = nil end
   s.stoppedAt, s.autoPaused = Now(), nil
   local t = ns.SessionTotals(s)
+  if s.custom and ns.LogFarmRun then ns.LogFarmRun(s.custom, s, t) end
   ns.Print(string.format("Session over after %s: %s in total (%s coin, %s to vendor, %s from the auction house)%s.",
     Duration(t.elapsed), Gold(t.total), Gold(t.coin), Gold(t.vendor), Gold(t.auction),
     t.gph and (", " .. Gold(t.gph) .. " per hour") or ""))
