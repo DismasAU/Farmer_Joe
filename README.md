@@ -61,7 +61,7 @@ The window has four tabs: **Gold Farms**, **Consumables**, **Writs** and **My Fa
   - Gold per hour, compared with the farm's estimate.
   - A breakdown into coin, vendor value and auction value.
 - **Sell advice for each item:**
-  - **Auction** when the auction price minus a 20% house cut still beats the vendor price.
+  - **Auction** when the auction price minus a 5% house cut still beats the vendor price.
   - **Vendor** otherwise. Soulbound items always get Vendor.
   - **Keep** for quest items and items with no price.
 - Grey items count as vendor trash unless they auction for 5g or more.
@@ -122,7 +122,7 @@ Drag either window by its title bar. The minimap button can be dragged around th
 ### Tuning the sell advice
 The thresholds are at the top of `Session.lua`:
 ```lua
-ns.AH_CUT = 0.20       -- share of the auction price lost to the house
+ns.AH_CUT = 0.05       -- share of the auction price lost to the house
 ns.GREY_AH_MIN = 50000 -- copper (5g): greys below this auction price are always vendored
 ```
 

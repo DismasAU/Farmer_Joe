@@ -6,7 +6,7 @@
 -- offline doesn't count).
 local addonName, ns = ...
 
-ns.AH_CUT = 0.20       -- share of the auction price lost to the house
+ns.AH_CUT = 0.05       -- share of the auction price lost to the house
 ns.GREY_AH_MIN = 50000 -- copper (5g): grey items below this auction price are always vendored
 local MIN_GPH_SECS = 60 -- don't project gold/hr from less than a minute of farming
 
