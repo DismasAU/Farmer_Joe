@@ -5,6 +5,8 @@
 --   crashing = main item's price fell CRASH_PCT% or more over about 7 days of your scans
 --   ranking  = gold/hr / difficulty, best first (farms without prices keep their listed order)
 local addonName, ns = ...
+-- Newer clients only have the C_Item version; older ones only the global.
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
 local THIN_LISTED = 100
 local CRASH_PCT = -40

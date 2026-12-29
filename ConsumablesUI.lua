@@ -1,6 +1,8 @@
 -- Farmer Joe: best-in-slot raid consumables per class and spec (Consumables.lua), most benefit first,
 -- with what each costs, whether your professions can make it, and where to farm the materials.
 local addonName, ns = ...
+-- Newer clients only have the C_Item version; older ones only the global.
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local K = ns.Kit
 local C, FS, Solid = K.C, K.FS, K.Solid
 local FRIZ, NARROW, DOT = K.FRIZ, K.NARROW, K.DOT

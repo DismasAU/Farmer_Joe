@@ -5,6 +5,8 @@
 -- The session lives in FarmerJoeDB.session, so it survives /reload and logging out (time spent
 -- offline doesn't count).
 local addonName, ns = ...
+-- Newer clients only have the C_Item version; older ones only the global.
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
 ns.AH_CUT = 0.05       -- share of the auction price lost to the house
 ns.GREY_AH_MIN = 50000 -- copper (5g): grey items below this auction price are always vendored

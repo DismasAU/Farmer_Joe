@@ -1,5 +1,7 @@
 -- Farmer Joe: main window (design handoff option 4a, "Coffee"; polished pass)
 local addonName, ns = ...
+-- Newer clients only have the C_Item version; older ones only the global.
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
 ---------------------------------------------------------------- design tokens
 local FRIZ = "Fonts\\FRIZQT__.TTF"

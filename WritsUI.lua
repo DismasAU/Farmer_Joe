@@ -4,6 +4,8 @@
 -- top: the item at the auction house (or its materials, when crafting is cheaper and that's turned
 -- on), plus the writ itself when you don't already have one.
 local addonName, ns = ...
+-- Newer clients only have the C_Item version; older ones only the global.
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local K = ns.Kit
 local C, FS, Solid, Gradient, Edge = K.C, K.FS, K.Solid, K.Gradient, K.Edge
 local FRIZ, NARROW, DOT = K.FRIZ, K.NARROW, K.DOT

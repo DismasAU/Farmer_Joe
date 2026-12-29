@@ -1,5 +1,7 @@
 -- Farmer Joe: farming session tracker window.
 local addonName, ns = ...
+-- Newer clients only have the C_Item version; older ones only the global.
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local K = ns.Kit
 local C, FS, Solid, Gradient, Edge, Media = K.C, K.FS, K.Solid, K.Gradient, K.Edge, K.Media
 local FRIZ, NARROW, DOT = K.FRIZ, K.NARROW, K.DOT

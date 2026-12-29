@@ -6,6 +6,8 @@
 --   farm = { id, name, desc, zone, subzone, mapID, x, y, level, created,
 --            runs = { { at, secs, total, coin, vendor, auction, items = { [itemID] = count } }, ... } }
 local addonName, ns = ...
+-- Newer clients only have the C_Item version; older ones only the global.
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
 local MIN_RUN_SECS = 60 -- shorter sessions aren't logged as runs
 
